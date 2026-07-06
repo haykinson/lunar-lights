@@ -1,0 +1,13 @@
+# Lunar Lights - Python Dependencies
+
+# Wyze SDK for controlling bulbs
+wyze-sdk>=1.5.0
+
+# YAML configuration
+PyYAML>=6.0
+
+# HTTP requests for weather API
+requests>=2.31.0
+
+# Timezone handling
+pytz>=2023.3

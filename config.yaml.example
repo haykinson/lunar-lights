@@ -1,0 +1,112 @@
+# Lunar Lights Configuration File
+
+# Location settings (default: Santa Monica, CA)
+location:
+  latitude: 34.0195
+  longitude: -118.4912
+  timezone: "America/Los_Angeles"
+
+# Wyze account credentials
+wyze:
+  email: "your_wyze_email_address@example.org"
+  password: "wyze_password"
+  key_id: "00000000-0000-0000-0000-000000000000"
+  api_key: "api_key_from_wyze"
+  # Optional: specific bulb names or MAC addresses
+  # If not specified, will control all bulbs
+  bulb_names:
+    - "front left"
+    - "front right"
+
+# Update frequency (in seconds)
+update_interval: 60
+
+# Transition settings
+transitions:
+  fade_duration: 2.5  # seconds for smooth color/brightness transitions
+
+# Brightness schedule
+brightness:
+  full_brightness_percent: 100
+  off_brightness_percent: 0
+  # Lights reach full brightness by end of evening civil twilight
+  # Lights turn off by end of morning civil twilight
+
+# Moon phase color mapping (Kelvin temperature and RGB for reference)
+# Colors designed to match human perception of brightness
+moon_colors:
+  full_moon:      # Cool blue-white (bright moonlight)
+    kelvin: 6500
+    rgb: [200, 220, 255]
+  gibbous:        # Light blue-white
+    kelvin: 5500
+    rgb: [220, 230, 255]
+  quarter:        # Neutral white
+    kelvin: 4500
+    rgb: [255, 240, 230]
+  crescent:       # Warm white/soft yellow
+    kelvin: 3500
+    rgb: [255, 220, 180]
+  new_moon:       # Deep warm amber (perceived as dimmest)
+    kelvin: 2700
+    rgb: [255, 180, 100]
+
+# Cloud cover adjustment
+weather:
+  # How much to shift toward yellow when clouds obscure the moon
+  # 0 = no adjustment, 1 = full shift to new moon color
+  cloud_effect_multiplier: 0.7
+  # Cloud cover threshold (percentage) to start adjusting
+  cloud_threshold: 50
+
+# Holiday mode settings
+holidays:
+  enabled: true
+  # Priority order (first match wins)
+  # Dates in MM-DD format or special "computed" for variable holidays
+  patterns:
+    hanukkah:  # 8 nights, starts on 25 Kislev (variable Gregorian date)
+      type: "computed"
+      color: [0, 0, 255]  # Full blue
+      mode: "solid"
+
+    christmas:  # 12 days: Dec 25 - Jan 5
+      start: "12-25"
+      end: "01-05"
+      colors:
+        - [255, 0, 0]   # Red
+        - [0, 255, 0]   # Green
+      mode: "alternating_daily"
+
+    july_fourth:  # July 1-4
+      start: "07-01"
+      end: "07-04"
+      colors:
+        - [255, 0, 0]   # Red
+        - [0, 0, 255]   # Blue
+      mode: "alternating_daily"
+
+    valentines:  # Feb 14
+      start: "02-14"
+      end: "02-14"
+      color: [255, 105, 180]  # Hot pink
+      mode: "solid"
+
+    new_years:  # Jan 1
+      start: "01-01"
+      end: "01-01"
+      color: [255, 255, 255]  # Bright white
+      mode: "solid"
+
+    halloween_week:  # Week ending on Oct 31 (Oct 25-31)
+      start: "10-25"
+      end: "10-31"
+      color: [255, 140, 0]  # Orange
+      mode: "solid"
+
+# Logging settings
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+  file: "/var/log/lunar-lights.log"
+  max_size_mb: 10
+  backup_count: 3

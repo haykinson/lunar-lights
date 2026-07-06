@@ -1,0 +1,21 @@
+[Unit]
+Description=Lunar Lights - Moon Phase Smart Light Controller
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/lunar-lights
+ExecStart=/usr/bin/python3 /home/pi/lunar-lights/main.py
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+# Environment variables (optional)
+# Environment="WYZE_EMAIL=your_email@example.com"
+# Environment="WYZE_PASSWORD=your_password"
+
+[Install]
+WantedBy=multi-user.target

@@ -78,6 +78,10 @@ def setup_logging(config: dict) -> logging.Logger:
         )
         file_handler.setFormatter(file_formatter)
         logger.addHandler(file_handler)
+        # Also capture Wyze controller messages (connect/refresh failures) in the log file
+        wyze_logger = logging.getLogger('wyze_control')
+        wyze_logger.setLevel(log_level)
+        wyze_logger.addHandler(file_handler)
     except PermissionError:
         logger.warning(f"Cannot write to {log_file}, logging to console only")
 

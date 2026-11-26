@@ -280,7 +280,7 @@ if __name__ == "__main__":
                     'mode': 'solid'
                 },
                 'halloween_week': {
-                    'start': '10-25',
+                    'start': '10-24',
                     'end': '10-31',
                     'color': [255, 140, 0],
                     'mode': 'solid'

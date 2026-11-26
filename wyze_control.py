@@ -12,6 +12,12 @@ from wyze_sdk.errors import WyzeApiError
 
 logger = logging.getLogger(__name__)
 
+# Reconnect backoff after a failed connection attempt (seconds)
+RECONNECT_BACKOFF_INITIAL = 60
+RECONNECT_BACKOFF_MAX = 1800
+# Proactively rotate the access token this often (Wyze tokens expire after ~48h)
+TOKEN_REFRESH_INTERVAL = 12 * 3600
+
 
 class WyzeBulbController:
     """Control Wyze smart bulbs."""
@@ -33,6 +39,9 @@ class WyzeBulbController:
         self.client = None
         self.bulbs = []
         self._last_state = {}  # Track last known state to avoid redundant updates
+        self._last_auth = 0.0  # monotonic time of last successful login/refresh
+        self._next_connect_attempt = 0.0
+        self._backoff = RECONNECT_BACKOFF_INITIAL
 
     def connect(self) -> bool:
         """
@@ -43,32 +52,40 @@ class WyzeBulbController:
         """
         try:
             logger.info("Connecting to Wyze API...")
-            self.client = Client(email=self.email, password=self.password, key_id=self.key_id, api_key=self.api_key)
+            client = Client(email=self.email, password=self.password, key_id=self.key_id, api_key=self.api_key)
 
             # Get all bulbs
             logger.info("Discovering bulbs...")
-            all_devices = self.client.devices_list()
+            all_devices = client.devices_list()
 
             # Filter for bulbs
-            self.bulbs = [
+            bulbs = [
                 device for device in all_devices
                 if device.type in ['Light', 'MeshLight']
             ]
 
-            if not self.bulbs:
+            if not bulbs:
                 logger.error("No Wyze bulbs found on account")
                 return False
 
             # Filter by name if specified
             if self.target_bulb_names:
-                self.bulbs = [
-                    bulb for bulb in self.bulbs
+                bulbs = [
+                    bulb for bulb in bulbs
                     if bulb.nickname in self.target_bulb_names
                 ]
 
-                if not self.bulbs:
+                if not bulbs:
                     logger.error(f"None of the specified bulbs found: {self.target_bulb_names}")
                     return False
+
+            # Only replace the working state once the new connection is fully usable
+            self.client = client
+            self.bulbs = bulbs
+            self._last_state = {}  # force bulbs to be re-sent their state
+            self._last_auth = time.monotonic()
+            self._backoff = RECONNECT_BACKOFF_INITIAL
+            self._next_connect_attempt = 0.0
 
             logger.info(f"Found {len(self.bulbs)} bulb(s):")
             for bulb in self.bulbs:
@@ -86,12 +103,48 @@ class WyzeBulbController:
     def _is_token_expired(self, e: WyzeApiError) -> bool:
         return 'access token' in str(e).lower()
 
+    def _ensure_connected(self) -> bool:
+        """
+        Make sure we have a usable client, reconnecting (with backoff) if needed.
+        Also proactively rotates the access token before it expires.
+        """
+        if self.client and self.bulbs:
+            if time.monotonic() - self._last_auth > TOKEN_REFRESH_INTERVAL:
+                return self._refresh_session()
+            return True
+
+        now = time.monotonic()
+        if now < self._next_connect_attempt:
+            logger.debug("Wyze API unavailable, waiting before next reconnect attempt")
+            return False
+
+        if self.connect():
+            logger.info("Reconnected to Wyze API")
+            return True
+
+        self._next_connect_attempt = now + self._backoff
+        logger.warning(f"Wyze reconnect failed; next attempt in {self._backoff}s")
+        self._backoff = min(self._backoff * 2, RECONNECT_BACKOFF_MAX)
+        return False
+
+    def _refresh_session(self) -> bool:
+        """Rotate the access token using the refresh token; fall back to a full re-login."""
+        try:
+            self.client.refresh_token()
+            self._last_auth = time.monotonic()
+            logger.info("Refreshed Wyze access token")
+            return True
+        except Exception as e:
+            logger.warning(f"Wyze token refresh failed ({e}), logging in again...")
+            return self._reconnect()
+
     def _reconnect(self) -> bool:
-        logger.info("Reconnecting to Wyze API to refresh access token...")
+        """Drop the current session and log in again immediately (backoff applies on failure)."""
         self.client = None
         self.bulbs = []
         self._last_state = {}
-        return self.connect()
+        self._next_connect_attempt = 0.0
+        return self._ensure_connected()
 
     def _update_bulb(self, bulb, rgb: Tuple[int, int, int], brightness: int) -> None:
         """Send API commands for a single bulb (no retry logic here)."""
@@ -142,8 +195,7 @@ class WyzeBulbController:
         Returns:
             bool: True if successful
         """
-        if not self.client or not self.bulbs:
-            logger.error("Not connected to Wyze API")
+        if not self._ensure_connected():
             return False
 
         # Determine which bulbs to update
@@ -161,12 +213,12 @@ class WyzeBulbController:
                     break
                 except WyzeApiError as e:
                     if self._is_token_expired(e) and attempt == 0:
-                        logger.warning(f"Access token expired while updating {bulb.nickname}, reconnecting...")
-                        if not self._reconnect():
+                        logger.warning(f"Access token expired while updating {bulb.nickname}, refreshing...")
+                        if not self._refresh_session():
                             logger.error("Reconnect failed, giving up on this update")
                             success = False
                             break
-                        # find the refreshed bulb object by mac (connect() repopulates self.bulbs)
+                        # find the refreshed bulb object by mac (a re-login repopulates self.bulbs)
                         refreshed = next((b for b in self.bulbs if b.mac == bulb.mac), None)
                         if refreshed:
                             bulb = refreshed
@@ -218,7 +270,7 @@ class WyzeBulbController:
         Returns:
             bool: True if successful
         """
-        if not self.bulbs:
+        if not self._ensure_connected():
             return False
 
         success = True

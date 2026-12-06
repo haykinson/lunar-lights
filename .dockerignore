@@ -1,0 +1,8 @@
+.git
+.venv
+__pycache__
+config.yaml
+wyze_key_id
+wyze_api_key
+*~
+*.bak

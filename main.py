@@ -82,7 +82,7 @@ def setup_logging(config: dict) -> logging.Logger:
         wyze_logger = logging.getLogger('wyze_control')
         wyze_logger.setLevel(log_level)
         wyze_logger.addHandler(file_handler)
-    except PermissionError:
+    except OSError:
         logger.warning(f"Cannot write to {log_file}, logging to console only")
 
     return logger

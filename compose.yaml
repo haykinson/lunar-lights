@@ -1,0 +1,19 @@
+# Config lives outside the repo (it holds the Wyze login):
+#   LUNAR_CONFIG=/opt/lunar-lights/config.yaml   (override in .env if needed)
+services:
+  lunar-lights:
+    build: .
+    image: lunar-lights:latest
+    container_name: lunar-lights
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      TZ: ${TZ:-America/Los_Angeles}
+    volumes:
+      - ${LUNAR_CONFIG:-/opt/lunar-lights/config.yaml}:/app/config.yaml:ro
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}
